@@ -91,7 +91,7 @@ pub fn is_guard(addr: usize) -> bool {
 pub(crate) fn init() {
     let (lo, hi) = crate::boot::heap_range();
     if lo == hi || !unsafe { plat::paging::own_tables(lo as u64, hi as u64) } {
-        crate::kprintln!("[machine] the firmware's page tables, so stacks have no guard pages");
+        crate::kprintln!("[machine] {}", plat::paging::NO_GUARDS);
         return;
     }
     // nothing lives at 0: reading it is a null pointer, and faults

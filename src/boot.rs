@@ -4,35 +4,21 @@
 //! A kernel's `efi_main` calls, in order: `start`, `heap`, `read` for its
 //! files, `prepare`, `display::init` if it wants the screen, and `take`.
 
+//!
+//! This is the boot for a machine with UEFI firmware (x86_64, AArch64); a
+//! machine with none (RISC-V, `board.rs`) has the same calls.
+
 use crate::{cpu, plat};
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicUsize, Ordering};
-use linked_list_allocator::LockedHeap;
 use uefi::boot::{self, AllocateType, MemoryType};
 use uefi::mem::memory_map::MemoryMap;
 use uefi::{CString16, Status};
 
-#[global_allocator]
-static HEAP: LockedHeap = LockedHeap::empty();
-static HEAP_SIZE: AtomicUsize = AtomicUsize::new(0);
-static HEAP_BASE: AtomicUsize = AtomicUsize::new(0);
+pub use crate::heap::{free as heap_free, size as heap_size};
+pub(crate) use crate::heap::range as heap_range;
+
 static RSDP: AtomicUsize = AtomicUsize::new(0);
-
-/// what is free of the heap
-pub fn heap_free() -> usize {
-    HEAP.lock().free()
-}
-
-/// the heap's size
-pub fn heap_size() -> usize {
-    HEAP_SIZE.load(Ordering::Relaxed)
-}
-
-/// where the heap is, its first byte and the one after its last
-pub(crate) fn heap_range() -> (usize, usize) {
-    let b = HEAP_BASE.load(Ordering::Relaxed);
-    (b, b + HEAP_SIZE.load(Ordering::Relaxed))
-}
 
 /// the firmware's ACPI 2 RSDP, 0 if it has none
 pub fn rsdp() -> usize {
@@ -75,9 +61,7 @@ pub fn heap(margin: u64) -> Result<usize, Status> {
         kprintln!("[machine] no heap: {:?}", e);
         Status::OUT_OF_RESOURCES
     })?;
-    unsafe { HEAP.lock().init(heap.as_ptr(), heap_pages * 4096) };
-    HEAP_SIZE.store(heap_pages * 4096, Ordering::Relaxed);
-    HEAP_BASE.store(heap.as_ptr() as usize, Ordering::Relaxed);
+    unsafe { crate::heap::init(heap.as_ptr(), heap_pages * 4096) };
     kprintln!("[machine] heap {} MB at {:p}", (heap_pages * 4096) >> 20, heap.as_ptr());
     Ok(heap_pages * 4096)
 }

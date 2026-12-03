@@ -96,6 +96,10 @@ unsafe fn copy(table: u64, level: u32, va: u64, lo: u64, hi: u64) -> u64 {
     t as u64
 }
 
+/// why stacks have no guard pages, if the machine's own tables cannot be
+/// had (`stack::init`)
+pub const NO_GUARDS: &str = "the firmware's page tables, so stacks have no guard pages";
+
 /// The machine's own tables, lo..hi in 4 KB pages, and the CPU on them.
 /// False if they cannot be had.
 pub unsafe fn own_tables(lo: u64, hi: u64) -> bool {

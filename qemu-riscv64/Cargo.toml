@@ -1,0 +1,24 @@
+# A kernel that tries machine on RISC-V with no firmware, under QEMU's virt
+# machine (run.sh): each part a kernel leans on, checked, and QEMU's exit
+# code the answer.
+[package]
+name = "machine-qemu-riscv64"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "machine-qemu-riscv64"
+test = false
+bench = false
+
+[dependencies]
+machine = { path = ".." }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
