@@ -74,7 +74,12 @@ fn on_null(addr: u64, _pc: u64, sp: u64) -> Option<stack::Resume> {
 }
 
 fn main() -> ! {
+    // floating point before anything else: built for riscv64gc, the FPU's
+    // own instructions, which trap unless _start turned it on
+    let x = core::hint::black_box(1.5f64);
+    let fp = core::hint::black_box(x * 2.0 + 0.25);
     machine::boot::start("test");
+    check("floating point from the start", fp == 3.25);
     let m = machine::boot::machine();
     check("the device tree: memory, harts, timebase, CLINT, PLIC", !m.memory().is_empty() && !m.harts().is_empty() && m.timebase != 0 && m.clint.is_some() && m.plic.is_some());
     let heap = machine::boot::heap(0).unwrap_or(0);

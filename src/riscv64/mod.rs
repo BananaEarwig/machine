@@ -375,7 +375,12 @@ pub fn pci_line(_f: &crate::pci::Function) -> Option<u32> {
 static FINISHER: AtomicUsize = AtomicUsize::new(0);
 
 pub fn exit(code: i32) -> ! {
-    let f = FINISHER.load(Ordering::Relaxed);
+    // before prepare() has read the device tree (a fault at the start, a
+    // panic): read it now, which needs no heap
+    let mut f = FINISHER.load(Ordering::Relaxed);
+    if f == 0 {
+        f = crate::boot::machine().finisher.unwrap_or(0) as usize;
+    }
     if f != 0 {
         // 0x5555 a pass; otherwise 0x3333, the code above it, which QEMU
         // exits with

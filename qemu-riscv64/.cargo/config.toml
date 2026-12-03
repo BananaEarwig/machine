@@ -9,3 +9,6 @@ build-std-features = ["compiler-builtins-mem"]
 
 [target.riscv64imac-unknown-none-elf]
 rustflags = ["-C", "link-arg=-Tmachine-riscv64.x"]
+
+[target.riscv64gc-unknown-none-elf]
+rustflags = ["-C", "link-arg=-Tmachine-riscv64.x"]

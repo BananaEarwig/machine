@@ -6,9 +6,11 @@
 //! ROM does the same). Hart 0 clears the BSS and goes on to the kernel, on
 //! the boot stack; each other one waits in `wfi`, its software interrupt
 //! enabled to wake it, till `start_cpus` gives it a stack and its CPU
-//! number in `HART_GO`, then goes on in Rust to `smp::cpu_main`.
+//! number in `HART_GO`, then goes on in Rust to `smp::cpu_main`. Each has
+//! the trap vector from its first instruction, so a fault even before the
+//! kernel's main is reported.
 
-use super::{csrr, csrw};
+use super::csrw;
 use crate::cpu;
 use crate::smp::{self, CPUS, MAX_CPUS};
 use core::arch::global_asm;
@@ -24,6 +26,21 @@ global_asm!(
     ".global _start",
     "_start:",
     "csrw mie, zero",
+    // the trap vector first, so a fault from here on is reported, not lost
+    // at mtvec's 0 (the console's place is QEMU virt's till the device tree
+    // says otherwise)
+    "la t0, machine_trap_entry",
+    "csrw mtvec, t0",
+    // the FPU on, if the CPU has one (misa's F or D), before any Rust: a
+    // kernel built for riscv64gc, the hard-float ABI, may use its
+    // registers anywhere, its own code or the compiler's
+    "csrr t0, misa",
+    "andi t0, t0, (1 << 3) | (1 << 5)",
+    "beqz t0, 6f",
+    "li t0, 1 << 13",
+    "csrs mstatus, t0",
+    "csrw fcsr, zero",
+    "6:",
     ".option push",
     ".option norelax",
     "la gp, __global_pointer$",
@@ -78,16 +95,11 @@ extern "C" fn machine_board_start(_hart: u64, dtb: u64) -> ! {
     unsafe { machine_kernel_main() }
 }
 
-/// Every hart's own: its trap vector, its CPU number, its devices, and the
-/// FPU on for code that uses it, if the CPU has one (misa's F or D).
+/// Every hart's own: its trap vector and its devices. (Its FPU was turned
+/// on in `_start`, where it has one.)
 pub(crate) fn init_hart() {
     install_vectors();
     super::hart_devices();
-    let misa = csrr!("misa");
-    if misa & (1 << 3 | 1 << 5) != 0 {
-        // mstatus.FS: Initial
-        super::csrs!("mstatus", 1 << 13);
-    }
 }
 
 /// Another hart, given its stack and number: in Rust now, it waits for a
