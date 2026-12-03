@@ -1,6 +1,7 @@
 //! machine's tests on the host: the modules with no hardware in them,
 //! included as they are (`#[path]`), with the host's std. The crate itself
-//! builds only for UEFI, so these are its tests:
+//! builds only for its machines (UEFI's, and RISC-V with no firmware), so
+//! these are its tests:
 //!
 //! ```text
 //! cd host-tests && cargo test
@@ -10,8 +11,86 @@ extern crate alloc;
 
 #[path = "../../src/chacha.rs"]
 pub mod chacha;
+#[path = "../../src/fdt.rs"]
+pub mod fdt;
 #[path = "../../src/ramfs.rs"]
 pub mod ramfs;
+
+#[cfg(test)]
+mod fdt_tests {
+    use super::fdt::{Event, Fdt, Machine};
+
+    // QEMU 8.2's virt machine, 4 harts, 256 MB, as QEMU gives it at start
+    // (qemu-system-riscv64 -machine virt,dumpdtb=... -smp 4 -m 256M)
+    const VIRT: &[u8] = include_bytes!("../data/qemu-virt-riscv64.dtb");
+
+    #[test]
+    fn qemu_virt_read() {
+        let fdt = Fdt::new(VIRT).expect("a device tree");
+        let m = Machine::read(&fdt);
+        assert_eq!(m.memory(), &[(0x8000_0000, 256 << 20)]);
+        assert_eq!(m.harts(), &[0, 1, 2, 3]);
+        assert_eq!(m.timebase, 10_000_000);
+        assert_eq!(m.uart, Some(0x1000_0000));
+        assert_eq!(m.clint, Some(0x0200_0000));
+        assert_eq!(m.plic, Some(0x0c00_0000));
+        assert_eq!(m.finisher, Some(0x0010_0000));
+        assert_eq!(m.rtc, Some(0x0010_1000));
+        // no -initrd given
+        assert_eq!(m.initrd, None);
+    }
+
+    #[test]
+    fn every_node_begun_and_ended_with_its_path() {
+        let fdt = Fdt::new(VIRT).unwrap();
+        let mut begun = Vec::new();
+        let mut ended = Vec::new();
+        fdt.walk(|e| match e {
+            Event::Begin(p) => begun.push(String::from(p)),
+            Event::End(p) => ended.push(String::from(p)),
+            Event::Prop(..) => {}
+        });
+        assert_eq!(begun.len(), ended.len());
+        assert_eq!(begun.first().map(|s| s.as_str()), Some("/"));
+        assert_eq!(ended.last().map(|s| s.as_str()), Some("/"));
+        assert!(begun.iter().any(|p| p == "/soc/serial@10000000"));
+        assert!(begun.iter().any(|p| p == "/cpus/cpu@3"));
+        // a child ends before its parent
+        let soc = ended.iter().position(|p| p == "/soc").unwrap();
+        let uart = ended.iter().position(|p| p == "/soc/serial@10000000").unwrap();
+        assert!(uart < soc);
+    }
+
+    #[test]
+    fn not_a_tree() {
+        assert!(Fdt::new(&[0u8; 64]).is_none());
+        assert!(Fdt::new(&VIRT[..20]).is_none());
+        // its size said larger than the bytes
+        let mut short = VIRT.to_vec();
+        short.truncate(VIRT.len() - 1);
+        assert!(Fdt::new(&short).is_none());
+    }
+
+    #[test]
+    fn spoilt_is_walked_as_far_as_it_goes() {
+        // tokens in the structure block made nonsense: no panic, and
+        // fewer nodes
+        let mut b = VIRT.to_vec();
+        let structs = u32::from_be_bytes(b[8..12].try_into().unwrap()) as usize;
+        for x in b[structs + 200..structs + 260].iter_mut() {
+            *x = 0xff;
+        }
+        let fdt = Fdt::new(&b).unwrap();
+        let mut n = 0;
+        fdt.walk(|e| {
+            if let Event::Begin(_) = e {
+                n += 1
+            }
+        });
+        let _ = Machine::read(&fdt);
+        assert!(n < 40);
+    }
+}
 
 #[cfg(test)]
 mod tests {

@@ -134,6 +134,9 @@ fn firmware_write(bytes: &[u8]) {
     let flush = |buf: &mut [u16; 128], n: &mut usize| {
         if *n > 0 {
             buf[*n] = 0;
+            // with no firmware (RISC-V) there is no text output to write to:
+            // the console is the serial port's alone
+            #[cfg(target_os = "uefi")]
             if let Ok(s) = uefi::CStr16::from_u16_with_nul(&buf[..=*n]) {
                 uefi::system::with_stdout(|out| {
                     let _ = out.output_string(s);

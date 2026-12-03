@@ -2,15 +2,18 @@
 name = "machine"
 version = "0.1.0"
 edition = "2021"
-description = "A small bare-metal base for UEFI kernels on x86_64 and AArch64: the heap, CPUs, timers, interrupts, console, screen, PCI and virtio"
+description = "A small bare-metal base for kernels, on x86_64 and AArch64 with UEFI and on RISC-V with no firmware: the heap, CPUs, timers, interrupts, console, screen, PCI and virtio"
 license = "MIT"
 
 [lib]
 test = false
 bench = false
 
-[dependencies]
+# UEFI, where there is UEFI firmware (x86_64, AArch64); RISC-V boots with none
+[target.'cfg(target_os = "uefi")'.dependencies]
 uefi = { version = "0.41", default-features = false, features = ["alloc"] }
+
+[dependencies]
 linked_list_allocator = "0.10"
 spin = "0.12"
 font8x8 = { version = "0.3", default-features = false }

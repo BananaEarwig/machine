@@ -1,4 +1,5 @@
-# The crate builds for both of its targets.
+# The crate builds for each of its targets: UEFI's two, and RISC-V with no
+# firmware, which is also run, under QEMU.
 name: build
 
 on:
@@ -10,13 +11,33 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        target: [x86_64-unknown-uefi, aarch64-unknown-uefi]
+        target: [x86_64-unknown-uefi, aarch64-unknown-uefi, riscv64imac-unknown-none-elf]
     steps:
       - uses: actions/checkout@v5
       - name: Rust, with the standard library's source
         run: rustup component add rust-src
       - name: Build
         run: RUSTC_BOOTSTRAP=1 cargo build --release --target ${{ matrix.target }}
+
+  # RISC-V with no firmware, under QEMU's virt machine (-bios none): a
+  # kernel that tries each part a kernel leans on (qemu-riscv64/), on one
+  # hart, four and eight
+  qemu-riscv64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust, with the standard library's source, and QEMU
+        run: |
+          rustup component add rust-src
+          sudo apt-get update -q
+          # RISC-V is its own package from Ubuntu 26.04, misc's before
+          sudo apt-get install -y -q qemu-system-riscv || sudo apt-get install -y -q qemu-system-misc
+      - name: One hart
+        run: sh qemu-riscv64/run.sh 1
+      - name: Four
+        run: sh qemu-riscv64/run.sh 4
+      - name: Eight
+        run: sh qemu-riscv64/run.sh 8
 
   # The modules with no hardware in them, tested on the host (host-tests/)
   host-tests:

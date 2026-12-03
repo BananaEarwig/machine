@@ -1,0 +1,11 @@
+# RISC-V with no firmware: core and alloc built for it (RUSTC_BOOTSTRAP=1
+# on a stable toolchain), and machine's linker script.
+[build]
+target = "riscv64imac-unknown-none-elf"
+
+[unstable]
+build-std = ["core", "alloc"]
+build-std-features = ["compiler-builtins-mem"]
+
+[target.riscv64imac-unknown-none-elf]
+rustflags = ["-C", "link-arg=-Tmachine-riscv64.x"]
