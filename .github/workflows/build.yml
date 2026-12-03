@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        target: [x86_64-unknown-uefi, aarch64-unknown-uefi, riscv64imac-unknown-none-elf]
+        target: [x86_64-unknown-uefi, aarch64-unknown-uefi, riscv64imac-unknown-none-elf, riscv64gc-unknown-none-elf]
     steps:
       - uses: actions/checkout@v5
       - name: Rust, with the standard library's source
@@ -38,6 +38,8 @@ jobs:
         run: sh qemu-riscv64/run.sh 4
       - name: Eight
         run: sh qemu-riscv64/run.sh 8
+      - name: Four, built for the hard-float ABI (riscv64gc), as a kernel running RV64G code is
+        run: TARGET=riscv64gc-unknown-none-elf sh qemu-riscv64/run.sh 4
 
   # The modules with no hardware in them, tested on the host (host-tests/)
   host-tests:
