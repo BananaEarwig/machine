@@ -51,7 +51,7 @@ machine::guest! {
     // a program that reads a null pointer, its stack in s11 as Imago's
     // RISC-V back end keeps it
     fn reads_null(_a: usize, _b: usize) -> i64 {
-        let top = unsafe { core::ptr::addr_of_mut!(PROGRAM_STACK) as u64 + 64 * 8 };
+        let top = core::ptr::addr_of_mut!(PROGRAM_STACK) as u64 + 64 * 8;
         let v: u64;
         unsafe {
             core::arch::asm!("mv s11, {top}", "ld {v}, 0(zero)", top = in(reg) top, v = out(reg) v, out("s11") _);
@@ -132,7 +132,7 @@ fn main() -> ! {
     // a null pointer read: the hook's resume, back to call_on
     stack::on_null(on_null);
     let r = unsafe { smp::call_on(s.top(), reads_null as *const () as usize, 0, 0) };
-    let program_top = unsafe { core::ptr::addr_of_mut!(PROGRAM_STACK) as u64 + 64 * 8 };
+    let program_top = core::ptr::addr_of_mut!(PROGRAM_STACK) as u64 + 64 * 8;
     check("a null pointer read, resumed by the hook", r == 77 && NULL_AT.load(Ordering::Relaxed) == 0 && NULL_SP.load(Ordering::Relaxed) == program_top);
     drop(s);
 

@@ -30,7 +30,8 @@ jobs:
         run: |
           rustup component add rust-src
           sudo apt-get update -q
-          sudo apt-get install -y -q qemu-system-misc
+          # RISC-V is its own package from Ubuntu 26.04, misc's before
+          sudo apt-get install -y -q qemu-system-riscv || sudo apt-get install -y -q qemu-system-misc
       - name: One hart
         run: sh qemu-riscv64/run.sh 1
       - name: Four

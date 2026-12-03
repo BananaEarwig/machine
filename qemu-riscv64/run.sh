@@ -9,6 +9,10 @@
 set -e
 harts=${1:-4}
 cd "$(dirname "$0")"
+if ! command -v qemu-system-riscv64 > /dev/null; then
+	echo "run.sh: no qemu-system-riscv64 (Debian and Ubuntu: qemu-system-riscv, or qemu-system-misc before Ubuntu 26.04; Homebrew: qemu)" >&2
+	exit 127
+fi
 RUSTC_BOOTSTRAP=1 cargo build -q --release
 out=target/riscv64imac-unknown-none-elf/release
 mkdir -p "$out/disk"
