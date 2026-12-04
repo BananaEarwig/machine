@@ -88,10 +88,22 @@ static US_AT_BOOT: AtomicU64 = AtomicU64::new(0);
 /// the counter's rate, and the time of day it starts from, in microseconds
 /// since 1970
 pub fn clock_init(hz: u64, at: u64, unix_us: u64) {
-    COUNTER_HZ.store(hz.max(1), Ordering::Relaxed);
+    let hz = hz.max(1);
+    COUNTER_HZ.store(hz, Ordering::Relaxed);
+    US_PER_COUNT.store((((1u128 << US_SHIFT) * 1_000_000) / hz as u128) as u64, Ordering::Relaxed);
     COUNTER_AT_BOOT.store(at, Ordering::Relaxed);
     US_AT_BOOT.store(unix_us, Ordering::Relaxed);
 }
+
+/// A count's microseconds as a fixed-point fraction, US_SHIFT bits below the
+/// point, so the clock is a multiply and a shift: a 128-bit division, done
+/// at each reading till 4 December, is a loop in software on a CPU with no
+/// divider for it (RISC-V's RV64M divides 64 bits), and was the most of what
+/// each of the FPGA board's platform calls cost after its tick. 40 bits keep
+/// the error below 1 in 10^10 for any counter from 1 MHz to 10 GHz: under a
+/// millisecond in three years.
+const US_SHIFT: u32 = 40;
+static US_PER_COUNT: AtomicU64 = AtomicU64::new(1 << (US_SHIFT - 10));
 
 pub fn counter_hz() -> u64 {
     COUNTER_HZ.load(Ordering::Relaxed)
@@ -100,7 +112,7 @@ pub fn counter_hz() -> u64 {
 /// microseconds since 1970
 pub fn now_us() -> u64 {
     let ticks = plat::counter().wrapping_sub(COUNTER_AT_BOOT.load(Ordering::Relaxed));
-    US_AT_BOOT.load(Ordering::Relaxed) + (ticks as u128 * 1_000_000 / counter_hz() as u128) as u64
+    US_AT_BOOT.load(Ordering::Relaxed) + ((ticks as u128 * US_PER_COUNT.load(Ordering::Relaxed) as u128) >> US_SHIFT) as u64
 }
 
 static TIMER: AtomicBool = AtomicBool::new(false);
